@@ -18,11 +18,15 @@ export type Doc = {
 
 const CONTENT_DIR = path.join(process.cwd(), "content");
 
-export function getAll(section: Doc["section"]): Doc[] {
+export function getAll(
+  section: Doc["section"],
+  filter?: { tag?: string }
+): Doc[] {
   const dir = path.join(CONTENT_DIR, section);
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir)
-    .filter(f => f.endsWith(".md") || f.endsWith(".mdx"))
+  let list = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".md") || f.endsWith(".mdx"))
     .map((file) => {
       const raw = fs.readFileSync(path.join(dir, file), "utf8");
       const { data } = matter(raw);
@@ -30,25 +34,44 @@ export function getAll(section: Doc["section"]): Doc[] {
       return {
         slug,
         section,
-        title: data.title ?? slug,
-        date: data.date,
-        tags: data.tags ?? [],
-        draft: data.draft ?? false,
-        excerpt: data.excerpt ?? "",
+        title: (data as any).title ?? slug,
+        date: (data as any).date,
+        tags: ((data as any).tags ?? []) as string[],
+        draft: (data as any).draft ?? false,
+        excerpt: (data as any).excerpt ?? "",
       } as Doc;
     })
-    .filter(d => !d.draft)
+    .filter((d) => !d.draft)
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+
+  if (filter?.tag) {
+    list = list.filter((d) => (d.tags ?? []).includes(filter.tag as string));
+  }
+  return list;
+}
+
+export function getTags(section: Doc["section"]): string[] {
+  const dir = path.join(CONTENT_DIR, section);
+  if (!fs.existsSync(dir)) return [];
+  const set = new Set<string>();
+  for (const file of fs.readdirSync(dir)) {
+    if (!/\.mdx?$/.test(file)) continue;
+    const raw = fs.readFileSync(path.join(dir, file), "utf8");
+    const { data } = matter(raw);
+    const tags: string[] = (data as any).tags ?? [];
+    for (const t of tags) set.add(String(t));
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, "en"));
 }
 
 export async function getOne(section: Doc["section"], slug: string) {
-  const filePathMd = path.join(CONTENT_DIR, section, `${slug}.md`);
-  const filePathMdx = path.join(CONTENT_DIR, section, `${slug}.mdx`);
-  const filePath = fs.existsSync(filePathMdx) ? filePathMdx : filePathMd;
+  const md = path.join(CONTENT_DIR, section, `${slug}.md`);
+  const mdx = path.join(CONTENT_DIR, section, `${slug}.mdx`);
+  const filePath = fs.existsSync(mdx) ? mdx : md;
   const source = fs.readFileSync(filePath, "utf8");
   const { content, data } = matter(source);
 
-  const mdx = await compileMDX({
+  const mdxCompiled = await compileMDX({
     source: content,
     options: {
       parseFrontmatter: false,
@@ -65,9 +88,9 @@ export async function getOne(section: Doc["section"], slug: string) {
       section,
       title: (data as any).title ?? slug,
       date: (data as any).date,
-      tags: (data as any).tags ?? [],
+      tags: ((data as any).tags ?? []) as string[],
       excerpt: (data as any).excerpt ?? "",
     } as Doc,
-    content: mdx.content, // ReactNode
+    content: mdxCompiled.content,
   };
 }
