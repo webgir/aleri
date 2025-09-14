@@ -1,0 +1,27 @@
+---
+title: Boilerplate Card
+date: 2025-09-14
+tags: [ui, tailwind]
+excerpt: Мини-карточка с заголовком и кнопкой.
+draft: false
+---
+
+# Boilerplate Card
+
+Готовый базовый компонент карточки с заголовком.
+
+## Что внутри
+
+- Готовые классы Tailwind  
+- Семантичная разметка  
+
+## Код
+
+```tsx
+export function Card({ title }: { title: string }) {
+  return (
+    <div className="rounded-2xl p-6 border">
+      <h3 className="font-semibold">{title}</h3>
+    </div>
+  );
+}
