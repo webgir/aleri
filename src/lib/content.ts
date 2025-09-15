@@ -1,4 +1,4 @@
-import fs from "node:fs";
+﻿import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { compileMDX } from "next-mdx-remote/rsc";
@@ -18,19 +18,16 @@ export type Doc = {
 
 const CONTENT_DIR = path.join(process.cwd(), "content");
 
-export function getAll(
-  section: Doc["section"],
-  filter?: { tag?: string }
-): Doc[] {
+export function getAll(section: Doc["section"], filter?: { tag?: string }): Doc[] {
   const dir = path.join(CONTENT_DIR, section);
   if (!fs.existsSync(dir)) return [];
   let list = fs
     .readdirSync(dir)
-    .filter((f) => f.endsWith(".md") || f.endsWith(".mdx"))
+    .filter((f) => f.endsWith(".md"))
     .map((file) => {
       const raw = fs.readFileSync(path.join(dir, file), "utf8");
       const { data } = matter(raw);
-      const slug = file.replace(/\.mdx?$/, "");
+      const slug = file.replace(/\.md$/, "");
       return {
         slug,
         section,
@@ -43,31 +40,12 @@ export function getAll(
     })
     .filter((d) => !d.draft)
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
-
-  if (filter?.tag) {
-    list = list.filter((d) => (d.tags ?? []).includes(filter.tag as string));
-  }
+  if (filter?.tag) list = list.filter((d) => (d.tags ?? []).includes(filter.tag!));
   return list;
 }
 
-export function getTags(section: Doc["section"]): string[] {
-  const dir = path.join(CONTENT_DIR, section);
-  if (!fs.existsSync(dir)) return [];
-  const set = new Set<string>();
-  for (const file of fs.readdirSync(dir)) {
-    if (!/\.mdx?$/.test(file)) continue;
-    const raw = fs.readFileSync(path.join(dir, file), "utf8");
-    const { data } = matter(raw);
-    const tags: string[] = (data as any).tags ?? [];
-    for (const t of tags) set.add(String(t));
-  }
-  return Array.from(set).sort((a, b) => a.localeCompare(b, "en"));
-}
-
 export async function getOne(section: Doc["section"], slug: string) {
-  const md = path.join(CONTENT_DIR, section, `${slug}.md`);
-  const mdx = path.join(CONTENT_DIR, section, `${slug}.mdx`);
-  const filePath = fs.existsSync(mdx) ? mdx : md;
+  const filePath = path.join(CONTENT_DIR, section, `${slug}.md`);
   const source = fs.readFileSync(filePath, "utf8");
   const { content, data } = matter(source);
 
